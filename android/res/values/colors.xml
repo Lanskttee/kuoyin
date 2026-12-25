@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#F2F1F6</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="fg">#1C1A24</color>
+    <color name="muted">#676276</color>
+    <color name="line">#DEDAE6</color>
+    <color name="tape">#D92A69</color>
+    <color name="tape_ink">#FFFFFF</color>
+    <color name="tape2">#E9AE00</color>
+    <color name="ok">#17895B</color>
+    <color name="soft">#F7E3EB</color>
+</resources>

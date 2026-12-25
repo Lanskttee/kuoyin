@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingLeft="16dp"
+        android:paddingRight="16dp"
+        android:paddingTop="20dp"
+        android:paddingBottom="32dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/tape"
+            android:paddingLeft="14dp"
+            android:paddingRight="14dp"
+            android:paddingTop="2dp"
+            android:paddingBottom="4dp"
+            android:rotation="-1.5"
+            android:text="排练扩音"
+            android:textColor="@color/tape_ink"
+            android:textSize="28sp"
+            android:textStyle="bold" />
+
+        <TextView
+            style="@style/Hint"
+            android:layout_marginTop="10dp"
+            android:textSize="14sp"
+            android:text="打开后切到抖音、B站或任何 App 正常播放，声音就会被放大，鼓点和歌词更清楚。" />
+
+        <!-- 开关 -->
+        <LinearLayout style="@style/Card">
+
+            <Button
+                android:id="@+id/toggle"
+                android:layout_width="match_parent"
+                android:layout_height="64dp"
+                android:background="@drawable/btn_primary"
+                android:stateListAnimator="@null"
+                android:text="开始放大"
+                android:textColor="@color/primary_text"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <View
+                    android:id="@+id/dot"
+                    android:layout_width="10dp"
+                    android:layout_height="10dp"
+                    android:background="@drawable/status_dot" />
+
+                <TextView
+                    android:id="@+id/status"
+                    style="@style/Hint"
+                    android:layout_marginLeft="8dp"
+                    android:textSize="13.5sp"
+                    android:text="未开启" />
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/maxVolume"
+                style="@style/SegButton"
+                android:layout_width="match_parent"
+                android:layout_marginTop="12dp"
+                android:text="把手机媒体音量调到最大" />
+        </LinearLayout>
+
+        <!-- 放大 -->
+        <LinearLayout style="@style/Card">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="bottom"
+                android:orientation="horizontal">
+
+                <TextView style="@style/H2" android:layout_width="0dp" android:layout_weight="1" android:text="放大" />
+
+                <TextView
+                    android:id="@+id/boostOut"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFeatureSettings="tnum"
+                    android:text="+8 dB"
+                    android:textColor="@color/fg"
+                    android:textSize="28sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <SeekBar android:id="@+id/boost" style="@style/Slider" android:max="18" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:orientation="horizontal">
+
+                <Button android:id="@+id/pOrig" style="@style/SegButton" android:text="原声" android:textColor="@color/seg_text" />
+                <View android:layout_width="6dp" android:layout_height="1dp" />
+                <Button android:id="@+id/pRehearse" style="@style/SegButton" android:text="排练推荐" android:textColor="@color/seg_text" />
+                <View android:layout_width="6dp" android:layout_height="1dp" />
+                <Button android:id="@+id/pMax" style="@style/SegButton" android:text="最大声" android:textColor="@color/seg_text" />
+            </LinearLayout>
+
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:orientation="horizontal">
+                <TextView style="@style/Label" android:text="鼓点加强" />
+                <TextView android:id="@+id/drumsOut" style="@style/Value" android:text="+5 dB" />
+            </LinearLayout>
+            <SeekBar android:id="@+id/drums" style="@style/Slider" android:max="12" />
+            <TextView style="@style/Hint" android:text="加厚底鼓、加亮军鼓，数拍子更容易" />
+
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:orientation="horizontal">
+                <TextView style="@style/Label" android:text="重音加强" />
+                <TextView android:id="@+id/punchOut" style="@style/Value" android:text="5 档" />
+            </LinearLayout>
+            <SeekBar android:id="@+id/punch" style="@style/Slider" android:max="10" />
+            <TextView style="@style/Hint" android:text="让每下鼓点打出来的瞬间先冲出去，重拍更炸、更好踩拍" />
+
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:orientation="horizontal">
+                <TextView style="@style/Label" android:text="歌词清晰" />
+                <TextView android:id="@+id/vocalOut" style="@style/Value" android:text="+4 dB" />
+            </LinearLayout>
+            <SeekBar android:id="@+id/vocal" style="@style/Slider" android:max="12" />
+            <TextView style="@style/Hint" android:text="提亮人声所在的中频，压一点发闷的低中频" />
+
+            <Switch
+                android:id="@+id/small"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="小喇叭模式"
+                android:textColor="@color/fg"
+                android:textSize="15sp"
+                android:textStyle="bold"
+                android:thumbTint="@color/tape" />
+            <TextView style="@style/Hint" android:text="切掉手机喇叭发不出来的超低音，力气留给鼓点和人声。插耳机或接音箱时可以关掉" />
+
+            <TextView
+                style="@style/Hint"
+                android:layout_marginTop="14dp"
+                android:text="防破音一直开着：最后一级是限幅器，推得再大也不会爆音。听到鼓点发扁、发糊就往回退两三格。" />
+        </LinearLayout>
+
+        <!-- 说明 -->
+        <LinearLayout style="@style/Card">
+            <TextView style="@style/H2" android:text="没效果时看这里" />
+            <TextView
+                android:id="@+id/tips"
+                style="@style/Hint"
+                android:layout_marginTop="8dp"
+                android:textSize="13.5sp"
+                android:lineSpacingMultiplier="1.35"
+                android:text="" />
+            <Button
+                android:id="@+id/appSettings"
+                style="@style/SegButton"
+                android:layout_width="match_parent"
+                android:layout_marginTop="12dp"
+                android:text="打开本 App 的系统设置（设置后台运行）" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/version"
+            style="@style/Hint"
+            android:layout_marginTop="16dp"
+            android:gravity="center"
+            android:text="" />
+    </LinearLayout>
+</ScrollView>

@@ -1,5 +1,5 @@
 /* 排练扩音器 离线缓存。每次发布新版本时，把 CACHE 和 index.html 里的 VERSION 一起改。 */
-const CACHE = "kuoyin-v2";
+const CACHE = "kuoyin-v3";
 const FILES = ["./", "index.html", "dsp.js", "punch-worklet.js", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
 
 self.addEventListener("install", (e) => {
@@ -20,6 +20,7 @@ self.addEventListener("fetch", (e) => {
   const sameOrigin = url.origin === location.origin;
   const isFont = /fonts\.(googleapis|gstatic)\.com$/.test(url.hostname);
   if (!sameOrigin && !isFont) return;
+  if (url.pathname.includes("/download/")) return;  // 安卓安装包直接下载，不进缓存
   e.respondWith(
     fetch(req).then((res) => {
       if (res && (res.ok || res.type === "opaque")) {

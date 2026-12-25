@@ -141,6 +141,17 @@ button:focus-visible, input:focus-visible, label.filebtn:focus-within { outline:
 .ab .on { border-color: var(--tape2); background: color-mix(in srgb, var(--tape2) 18%, transparent); }
 .sub { display: flex; flex-direction: column; gap: 8px; }
 
+.how ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 8px; }
+.how li { padding-left: 2px; }
+.how b { color: var(--fg); }
+.how .note { font-size: 13px; color: var(--muted); }
+.dl {
+  display: flex; align-items: center; justify-content: center; gap: 10px; text-decoration: none;
+  background: var(--tape); color: var(--tape-ink); font-weight: 700; font-size: 1.05rem;
+  border-radius: 999px; padding: 14px 18px;
+}
+.dl small { font-weight: 500; opacity: .85; }
+.dl:focus-visible { outline: 3px solid var(--tape2); outline-offset: 2px; }
 .notes { color: var(--muted); font-size: 13.5px; padding: 0 4px; }
 .notes h2 { font-size: 1rem; color: var(--fg); margin-bottom: 6px; }
 .notes ul { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 6px; }
@@ -174,6 +185,43 @@ button:focus-visible, input:focus-visible, label.filebtn:focus-within { outline:
     <h1><span class="tape">排练扩音器</span></h1>
     <p class="lede">选一首歌，把音量、鼓点和歌词一起推上来。没有音响时，用手机或电脑外放排练。</p>
   </header>
+
+  <section class="panel how" aria-label="抖音、B站视频怎么放大">
+    <h2>抖音、B站视频怎么放大</h2>
+    <div class="seg" role="group" aria-label="手机类型" id="osTabs">
+      <button type="button" data-os="android">安卓手机</button>
+      <button type="button" data-os="ios">iPhone</button>
+      <button type="button" data-os="pc">电脑</button>
+    </div>
+
+    <div data-panel="android">
+      <ol>
+        <li>装「排练扩音」App（只有几十 KB）：
+          <div style="margin-top:8px"><a class="dl" id="apkLink" href="download/kuoyin.apk">下载安卓 App <small>v1.0</small></a></div>
+        </li>
+        <li>打开 App，点<b>「开始放大」</b>，通知栏出现「排练扩音 正在放大」就开好了。</li>
+        <li>直接去<b>抖音、B站 App</b> 正常播放，声音就会被放大，鼓点、重音、歌词一起加强。不用下载视频。</li>
+      </ol>
+      <p class="note">在微信里打开这个网页是下载不了的：点右上角「···」，选「在浏览器打开」。下载时如果提示「可能有风险」，选「仍然下载」；安装时如果提示「禁止安装未知应用」，按提示允许这一次就行。</p>
+    </div>
+
+    <div data-panel="ios" hidden>
+      <ol>
+        <li>第一次用先加录屏按钮：<b>设置 → 控制中心</b>，把<b>「屏幕录制」</b>加进去。</li>
+        <li>打开抖音或 B站，找到要练的视频。从屏幕右上角往下拉出控制中心，点<b>录屏按钮</b>（一个圆点），倒数 3 秒后开始录。</li>
+        <li>回到视频从头播一遍，播完后点屏幕左上角的红色时间条，选「停止」，录屏会存进相册。</li>
+        <li>回到这个页面，点下面的<b>「选择歌曲文件」→「照片图库」</b>，选刚才的录屏，就能放大了。</li>
+      </ol>
+      <p class="note">苹果不允许任何软件直接处理别的 App 的声音，所以只能先录下来。录屏时长按录屏按钮，确认「麦克风」是关的，免得把周围的声音也录进去。番剧、电影这类有版权保护的内容可能录不到声音。</p>
+    </div>
+
+    <div data-panel="pc" hidden>
+      <ol>
+        <li>Windows 电脑可以开系统自带的<b>「响度均衡」</b>：右键右下角的喇叭 → 声音设置 → 选择扬声器 → 「音频增强」打开（旧版：声音 → 播放 → 扬声器属性 → 增强 → 勾选「响度均衡」）。B站、抖音网页版直接变响。</li>
+        <li>想要鼓点、重音、歌词增强，就把视频下载下来，再点下面的「选择歌曲文件」选进来。</li>
+      </ol>
+    </div>
+  </section>
 
   <section class="panel" aria-label="播放">
     <div>
@@ -284,7 +332,7 @@ button:focus-visible, input:focus-visible, label.filebtn:focus-within { outline:
     <h2>用之前看一下</h2>
     <ul>
       <li><b>先把系统音量调到最大</b>，再用上面的滑块往上推。设备喇叭的最大功率是固定的，这里做的是把小声的部分提上来，再用限幅挡住破音，所以听起来更响、更清楚。</li>
-      <li>网页只能放大<b>它自己播放的声音</b>，抖音、网易云这些 App 里的声音放大不了。先把歌曲文件存到手机或电脑上，再选进来。</li>
+      <li>这个网页只能放大<b>它自己播放的声音</b>。抖音、B站的视频看上面「抖音、B站视频怎么放大」。</li>
       <li><b>录得小声的歌</b>（手机录的排练视频、老歌、网上扒下来的音频）能明显变大。<b>正规发行的歌</b>本来就录得很满，只能再响一点，这时听清楚主要靠「鼓点加强」「重音加强」和「歌词清晰」。</li>
       <li>还想更响：把手机喇叭朝里放进一个空碗或大杯子里，能白捡一截音量；再不够就只能接个几十块钱的蓝牙音箱了。</li>
       <li>想装成手机上的小程序：iPhone 用 Safari 打开后点「分享 → 添加到主屏幕」；安卓在浏览器菜单里点「添加到桌面」或「安装应用」。装好后没网也能用。</li>
@@ -303,7 +351,7 @@ button:focus-visible, input:focus-visible, label.filebtn:focus-within { outline:
 <script src="dsp.js"></script>
 <script>
 (() => {
-  const VERSION = "v2";
+  const VERSION = "v3";
   const $ = (s) => document.getElementById(s);
   $("ver").textContent = "排练扩音器 " + VERSION;
   const audio = new Audio();
@@ -636,6 +684,16 @@ button:focus-visible, input:focus-visible, label.filebtn:focus-within { outline:
     for (let i = 0; i < n; i++) { const s = Math.max(-1, Math.min(1, ch[i])); v.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true); }
     return new Blob([ab], { type: "audio/wav" });
   }
+
+  /* ---------- 抖音、B站：按手机类型显示说明 ---------- */
+  function showOS(os) {
+    document.querySelectorAll("#osTabs button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.os === os ? "true" : "false"));
+    document.querySelectorAll("[data-panel]").forEach((d) => { d.hidden = d.dataset.panel !== os; });
+  }
+  document.querySelectorAll("#osTabs button").forEach((b) => b.addEventListener("click", () => showOS(b.dataset.os)));
+  const ua = navigator.userAgent;
+  const isIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  showOS(/Android|HarmonyOS/i.test(ua) ? "android" : isIOS ? "ios" : /Windows|Macintosh|Linux/.test(ua) ? "pc" : "android");
 
   /* ---------- boot ---------- */
   ensureCtx();

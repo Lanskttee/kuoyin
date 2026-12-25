@@ -105,6 +105,17 @@
     }
     return (sum / n).toFixed(1);
   }
+  // 歌词起伏：每 23ms 量一次 440Hz「人声」的大小，看它被鼓点带着上下抖多少 dB（越小越稳，歌词越不会断断续续）
+  function vocalWobble(y) {
+    const W = 1024, k = 2 * Math.cos(2 * Math.PI * 440 / SR), lv = [];
+    for (let a = SR; a + W < y.length; a += W) {
+      let s1 = 0, s2 = 0;
+      for (let i = a; i < a + W; i++) { const s0 = y[i] + k * s1 - s2; s2 = s1; s1 = s0; }
+      lv.push(10 * Math.log10(s1 * s1 + s2 * s2 - k * s1 * s2 + 1e-12));
+    }
+    const m = lv.reduce((p, v) => p + v, 0) / lv.length;
+    return Math.sqrt(lv.reduce((p, v) => p + (v - m) * (v - m), 0) / lv.length).toFixed(2);
+  }
   const results = {};
   for (const [label, peak] of [["很响的成品歌（峰值 0 dB）", 0.99], ["录得小声的歌（峰值 -12 dB）", 0.25]]) {
     const x = song(peak);
@@ -112,9 +123,36 @@
     for (const [name, p] of Object.entries(PRESETS)) {
       const y = await run(x, p);
       const a = SR; // 跳过第一秒（压缩器起步）
-      const row = { peak: +db(pk(y.subarray(a))), lufs: +(await lufs(y)), punch: +punchDb(y), clip: +clipPct(y.subarray(a)) };
+      const row = { peak: +db(pk(y.subarray(a))), lufs: +(await lufs(y)), punch: +punchDb(y), wob: +vocalWobble(y), clip: +clipPct(y.subarray(a)) };
       results[label + "/" + name] = row;
-      log("  " + name.padEnd(8, "　") + " 响度 " + row.lufs + " LUFS   鼓点冲击力 " + row.punch + " dB   峰值 " + row.peak + " dB   削波 " + row.clip + "%");
+      log("  " + name.padEnd(8, "　") + " 响度 " + row.lufs + " LUFS   鼓点冲击力 " + row.punch + " dB   歌词起伏 " + row.wob + " dB   峰值 " + row.peak + " dB   削波 " + row.clip + "%");
+    }
+  }
+  // 底鼓 + 一直不变的「人声」(1kHz)：量人声被底鼓压低多少（打鼓时 vs 没鼓时，越接近 0 越好）
+  log("== 歌词被底鼓压低多少（越接近 0 dB 越好）");
+  {
+    const dur = 6, n = SR * dur, x = new Float32Array(n), bt = 60 / 104;
+    for (let i = 0; i < n; i++) {
+      const t = i / SR, ph = t % bt;
+      x[i] = 0.85 * Math.sin(2 * Math.PI * (50 + 100 * Math.exp(-ph * 25)) * ph) * Math.exp(-ph * 8) + 0.12 * Math.sin(2 * Math.PI * 1000 * t);
+    }
+    const level = (y, a, b) => {
+      const k = 2 * Math.cos(2 * Math.PI * 1000 / SR); let s1 = 0, s2 = 0;
+      for (let i = a; i < b; i++) { const s0 = y[i] + k * s1 - s2; s2 = s1; s1 = s0; }
+      return 10 * Math.log10((s1 * s1 + s2 * s2 - k * s1 * s2) / ((b - a) * (b - a)) + 1e-15);
+    };
+    for (const name of ["排练推荐", "最大声", "滑块拉满"]) {
+      const y = await run(x, Object.assign({}, PRESETS[name], { small: false }));
+      let hit = 0, gap = 0, c = 0;
+      for (let t = 2 * bt; t < dur - bt; t += bt) {
+        const a = Math.round(t * SR);
+        hit += level(y, a + Math.round(0.02 * SR), a + Math.round(0.12 * SR));
+        gap += level(y, a + Math.round(0.4 * SR), a + Math.round(0.5 * SR));
+        c++;
+      }
+      const duck = ((hit - gap) / c).toFixed(1);
+      results["duck/" + name] = +duck;
+      log("  " + name.padEnd(5, "　") + " 打鼓时人声变化 " + duck + " dB");
     }
   }
   log("== 纯音失真（越低越干净，<1% 基本听不出）");

@@ -79,6 +79,21 @@ h2 { font-size: 1.15rem; font-weight: 800; }
 input[type="range"] { width: 100%; accent-color: var(--tape); margin: 0; height: 28px; cursor: pointer; }
 .times { display: flex; justify-content: space-between; font-family: var(--display); font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; margin-top: -4px; }
 
+.count { display: flex; flex-direction: column; gap: 8px; }
+.count-row { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; }
+.count-row span {
+  display: grid; place-items: center; height: 46px; border-radius: 9px; border: 1px solid var(--line);
+  font: 800 1.35rem/1 var(--display); color: var(--muted); font-variant-numeric: tabular-nums;
+  transition: background-color .06s linear, color .06s linear;
+}
+.count-row span.strong { color: var(--fg); }
+.count-row span.on { background: var(--tape); border-color: var(--tape); color: var(--tape-ink); }
+.count-row span.on.strong { background: var(--fg); border-color: var(--fg); color: var(--bg); }
+.count.idle .count-row span { opacity: .45; }
+.count-meta { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+.count-meta b { color: var(--fg); font-family: var(--display); font-variant-numeric: tabular-nums; }
+.nudge { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+.nudge button { padding: 6px 12px; }
 .transport { display: flex; align-items: center; justify-content: center; gap: 18px; }
 button { font: inherit; color: inherit; cursor: pointer; }
 button:focus-visible, input:focus-visible, label.filebtn:focus-within { outline: 3px solid var(--tape2); outline-offset: 2px; }
@@ -197,7 +212,7 @@ button:focus-visible, input:focus-visible, label.filebtn:focus-within { outline:
     <div data-panel="android">
       <ol>
         <li>装「排练扩音」App（只有几十 KB）：
-          <div style="margin-top:8px"><a class="dl" id="apkLink" href="download/kuoyin.apk">下载安卓 App <small>v1.0</small></a></div>
+          <div style="margin-top:8px"><a class="dl" id="apkLink" href="download/kuoyin.apk">下载安卓 App <small>v1.1</small></a></div>
         </li>
         <li>打开 App，点<b>「开始放大」</b>，通知栏出现「排练扩音 正在放大」就开好了。</li>
         <li>直接去<b>抖音、B站 App</b> 正常播放，声音就会被放大，鼓点、重音、歌词一起加强。不用下载视频。</li>
@@ -238,6 +253,15 @@ button:focus-visible, input:focus-visible, label.filebtn:focus-within { outline:
         <input type="range" id="seek" min="0" max="1000" value="0" step="1" aria-label="播放进度">
       </div>
       <div class="times"><span id="cur">0:00</span><span id="dur">0:00</span></div>
+    </div>
+    <div class="count idle" id="countBox" aria-label="八拍计数">
+      <div class="count-row" id="countRow" aria-hidden="true">
+        <span class="strong">1</span><span>2</span><span>3</span><span>4</span><span class="strong">5</span><span>6</span><span>7</span><span>8</span>
+      </div>
+      <div class="count-meta">
+        <span id="bpmText">八拍计数：选好歌后自动识别节拍</span>
+        <button class="ghost" type="button" id="setOne" disabled>这拍是 1</button>
+      </div>
     </div>
     <div class="transport">
       <button class="ghost" id="back" type="button">后退 5 秒</button>
@@ -309,6 +333,20 @@ button:focus-visible, input:focus-visible, label.filebtn:focus-within { outline:
       </div>
     </div>
     <div class="sub">
+      <div class="label">节拍提示音（跟着识别出的节拍「嗒」一声）</div>
+      <div class="seg" role="group" aria-label="节拍提示音" id="clicks">
+        <button type="button" data-v="0">关</button>
+        <button type="button" data-v="1">每一拍</button>
+        <button type="button" data-v="2">只在「1」</button>
+      </div>
+      <div class="nudge">
+        <span>提示音和鼓点没对齐时：</span>
+        <button class="ghost" type="button" id="clickEarlier">往前 10ms</button>
+        <button class="ghost" type="button" id="clickLater">往后 10ms</button>
+        <span id="clickOffsetText">偏移 0 ms</span>
+      </div>
+    </div>
+    <div class="sub">
       <div class="label">开始前倒数（留时间走到站位）</div>
       <div class="seg" role="group" aria-label="倒数" id="counts">
         <button type="button" data-v="0">不倒数</button>
@@ -337,6 +375,7 @@ button:focus-visible, input:focus-visible, label.filebtn:focus-within { outline:
       <li>还想更响：把手机喇叭朝里放进一个空碗或大杯子里，能白捡一截音量；再不够就只能接个几十块钱的蓝牙音箱了。</li>
       <li>想装成手机上的小程序：iPhone 用 Safari 打开后点「分享 → 添加到主屏幕」；安卓在浏览器菜单里点「添加到桌面」或「安装应用」。装好后没网也能用。</li>
       <li>iPhone 没声音时，检查侧边静音开关。播放时页面会尽量保持屏幕常亮。</li>
+      <li>八拍计数和节拍提示音是自动识别的。数错了，就在音乐的「1」上点一下「这拍是 1」；提示音和鼓点没对齐，用「往前 / 往后 10ms」微调。</li>
       <li>文件只在你的浏览器里播放，不会上传。快捷键：空格播放/暂停。</li>
     </ul>
   </section>
@@ -349,9 +388,10 @@ button:focus-visible, input:focus-visible, label.filebtn:focus-within { outline:
 </div>
 
 <script src="dsp.js"></script>
+<script src="beats.js"></script>
 <script>
 (() => {
-  const VERSION = "v3";
+  const VERSION = "v4";
   const $ = (s) => document.getElementById(s);
   $("ver").textContent = "排练扩音器 " + VERSION;
   const audio = new Audio();
@@ -363,7 +403,7 @@ button:focus-visible, input:focus-visible, label.filebtn:focus-within { outline:
     rehearse: { boost: 8, drums: 5, punch: 5, vocal: 4, small: true },
     max: { boost: 14, drums: 6, punch: 7, vocal: 5, small: true },
   };
-  const state = Object.assign({}, PRESETS.rehearse, { speed: 1, count: 0, guard: true });
+  const state = Object.assign({}, PRESETS.rehearse, { speed: 1, count: 0, guard: true, click: 0, clickOffset: 0 });
   try {
     const saved = JSON.parse(localStorage.getItem("rehearsal-amp-v1") || "null");
     if (saved && typeof saved === "object") Object.assign(state, saved);
@@ -386,8 +426,12 @@ button:focus-visible, input:focus-visible, label.filebtn:focus-within { outline:
     ready = window.RehearsalDSP.prepare(ctx).then((ok) => {
       const chain = window.RehearsalDSP.build(ctx, ok);
       const ana = ctx.createAnalyser(); ana.fftSize = 2048;
-      src.connect(chain.input); chain.output.connect(ana); ana.connect(ctx.destination);
-      N = { chain, ana, buf: new Float32Array(ana.fftSize) };
+      const out = ctx.createGain();   // 开节拍提示音时音乐稍微让一点，两个加起来不会爆
+      const clickBus = ctx.createGain();
+      src.connect(chain.input); chain.output.connect(ana); ana.connect(out); out.connect(ctx.destination);
+      clickBus.connect(ctx.destination);
+      N = { chain, ana, out, clickBus, buf: new Float32Array(ana.fftSize) };
+      applyClickLevel();
       if (!chain.hasPunch) {
         $("punch").disabled = true;
         $("punchHint").textContent = "这个浏览器太旧，用不了重音加强；换新版 Chrome、Safari 或 Edge 就有了";
@@ -492,13 +536,14 @@ button:focus-visible, input:focus-visible, label.filebtn:focus-within { outline:
     applySpeed();
     $("trackName").textContent = tracks[i].name;
     renderList(); renderAB();
+    analyzeTrack(i);
     if (autoplay && wasPlaying) start(false);
   }
   function addFiles(files) {
     const ok = Array.from(files).filter((f) => /^(audio|video)\//.test(f.type) || /\.(mp3|m4a|aac|wav|flac|ogg|opus|mp4|mov|webm)$/i.test(f.name));
     if (!ok.length) return;
     const first = tracks.length;
-    ok.forEach((f) => tracks.push({ name: f.name.replace(/\.[^.]+$/, ""), url: URL.createObjectURL(f) }));
+    ok.forEach((f) => tracks.push({ name: f.name.replace(/\.[^.]+$/, ""), url: URL.createObjectURL(f), size: f.size }));
     if (!audio.paused) audio.pause();
     loadTrack(first, false);
   }
@@ -585,6 +630,8 @@ button:focus-visible, input:focus-visible, label.filebtn:focus-within { outline:
     requestAnimationFrame(frame);
     const d = audio.duration;
     if (A != null && B != null && audio.currentTime >= B) audio.currentTime = A;
+    renderCount();
+    scheduleClicks();
     if (d && !dragging) { seek.value = Math.round(audio.currentTime / d * 1000); $("cur").textContent = fmt(audio.currentTime); }
     let pk = -60, red = 0;
     if (N && !audio.paused) {
@@ -685,6 +732,100 @@ button:focus-visible, input:focus-visible, label.filebtn:focus-within { outline:
     return new Blob([ab], { type: "audio/wav" });
   }
 
+  /* ---------- 八拍计数 + 节拍提示音 ---------- */
+  let beatInfo = null, analyzeToken = 0, clickNext = -1, lastCount = -1;
+  const clickNodes = [];
+  const cells = Array.from(document.querySelectorAll("#countRow span"));
+  const mod = (a, n) => ((a % n) + n) % n;
+  function upperBound(arr, t) { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m] <= t) lo = m + 1; else hi = m; } return lo; }
+  function setBeatText(txt) { $("bpmText").innerHTML = txt; }
+  function showBeatInfo() {
+    if (!beatInfo) return;
+    setBeatText("八拍计数 · 速度 <b>" + Math.round(beatInfo.bpm) + "</b> BPM · 数不对就在「1」的时候点右边");
+    $("setOne").disabled = false;
+    $("countBox").classList.remove("idle");
+  }
+  async function analyzeTrack(i) {
+    const token = ++analyzeToken;
+    beatInfo = null; lastCount = -1; resetClicks();
+    cells.forEach((c) => c.classList.remove("on"));
+    $("countBox").classList.add("idle"); $("setOne").disabled = true;
+    const t = tracks[i];
+    if (t.beats) { beatInfo = t.beats; showBeatInfo(); return; }
+    if (t.size > 300 * 1024 * 1024) { setBeatText("文件太大，跳过节拍识别（放大照常可用）"); return; }
+    setBeatText("正在识别节拍…");
+    try {
+      await ensureCtx();
+      const data = await (await fetch(t.url)).arrayBuffer();
+      const info = await window.RehearsalBeats.analyze(data, ctx, (p) => {
+        if (token === analyzeToken) setBeatText("正在识别节拍… " + Math.round(p * 100) + "%");
+      });
+      t.beats = info;
+      if (token !== analyzeToken) return;
+      beatInfo = info; showBeatInfo();
+    } catch (e) {
+      if (token === analyzeToken) setBeatText("这首歌没认出稳定的节拍（放大照常可用）");
+    }
+  }
+  // 「听到的」位置：减去声音从处理到喇叭的延迟
+  function heardTime() {
+    const lat = ctx && ctx.outputLatency ? ctx.outputLatency : 0;
+    return audio.currentTime - lat * (audio.playbackRate || 1);
+  }
+  $("setOne").addEventListener("click", () => {
+    if (!beatInfo) return;
+    const t = heardTime(), b = beatInfo.beats;
+    const i = upperBound(b, t);
+    const prev = Math.max(0, i - 1), next = Math.min(b.length - 1, i);
+    beatInfo.downbeat = Math.abs(b[prev] - t) <= Math.abs(b[next] - t) ? prev : next;
+    lastCount = -1; resetClicks();
+  });
+  function renderCount() {
+    if (!beatInfo) return;
+    const i = upperBound(beatInfo.beats, heardTime()) - 1;
+    const c = i < 0 ? -1 : mod(i - beatInfo.downbeat, 8);
+    if (c === lastCount) return;
+    lastCount = c;
+    cells.forEach((el, k) => el.classList.toggle("on", k === c));
+  }
+  function applyClickLevel() { if (N) N.out.gain.value = state.click ? 0.8 : 1; }
+  function playClick(when, strong) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.value = strong ? 1760 : 1320;
+    g.gain.setValueAtTime(0.0001, when);
+    g.gain.exponentialRampToValueAtTime(strong ? 0.32 : 0.2, when + 0.002);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + 0.05);
+    o.connect(g); g.connect(N.clickBus);
+    o.start(when); o.stop(when + 0.06);
+    clickNodes.push(o);
+    o.onended = () => { const k = clickNodes.indexOf(o); if (k >= 0) clickNodes.splice(k, 1); };
+  }
+  function resetClicks() {
+    clickNext = -1;
+    clickNodes.slice().forEach((o) => { try { o.stop(); } catch (e) {} });
+    clickNodes.length = 0;
+  }
+  // 提前 0.25 秒把要响的提示音排进声音时钟里，这样不受页面卡顿影响
+  function scheduleClicks() {
+    if (!beatInfo || !state.click || !N || audio.paused || ctx.state !== "running") return;
+    const rate = audio.playbackRate || 1, now = audio.currentTime, b = beatInfo.beats;
+    if (clickNext < 0) clickNext = upperBound(b, now + 0.03);
+    while (clickNext < b.length && b[clickNext] < now + 0.25 * rate) {
+      const when = ctx.currentTime + (b[clickNext] - now) / rate + state.clickOffset / 1000;
+      const strong = mod(clickNext - beatInfo.downbeat, 8) === 0;
+      if (when > ctx.currentTime + 0.005 && (state.click === 1 || strong)) playClick(when, strong);
+      clickNext++;
+    }
+  }
+  ["seeking", "pause", "play", "ratechange", "emptied"].forEach((ev) => audio.addEventListener(ev, resetClicks));
+  document.querySelectorAll("#clicks button").forEach((b) => b.addEventListener("click", () => {
+    state.click = +b.dataset.v; renderSeg("clicks", state.click); applyClickLevel(); resetClicks(); save();
+  }));
+  function renderOffset() { $("clickOffsetText").textContent = "偏移 " + (state.clickOffset > 0 ? "+" : "") + state.clickOffset + " ms"; }
+  $("clickEarlier").addEventListener("click", () => { state.clickOffset = Math.max(-200, state.clickOffset - 10); renderOffset(); resetClicks(); save(); });
+  $("clickLater").addEventListener("click", () => { state.clickOffset = Math.min(200, state.clickOffset + 10); renderOffset(); resetClicks(); save(); });
+  window.__kuoyin = { get beatInfo() { return beatInfo; } };  // 给 dev 测试读结果
+
   /* ---------- 抖音、B站：按手机类型显示说明 ---------- */
   function showOS(os) {
     document.querySelectorAll("#osTabs button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.os === os ? "true" : "false"));
@@ -697,7 +838,7 @@ button:focus-visible, input:focus-visible, label.filebtn:focus-within { outline:
 
   /* ---------- boot ---------- */
   ensureCtx();
-  renderAmp(); renderSeg("speeds", state.speed); renderSeg("counts", state.count); renderAB(); renderPlay();
+  renderAmp(); renderSeg("clicks", state.click); renderOffset(); renderSeg("speeds", state.speed); renderSeg("counts", state.count); renderAB(); renderPlay();
   requestAnimationFrame(frame);
   makeDemo().then((url) => {
     tracks.unshift({ name: "示例节拍（内置，故意录得很小声）", url });

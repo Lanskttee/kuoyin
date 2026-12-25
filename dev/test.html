@@ -18,10 +18,13 @@
   const log = (s) => { lines.push(s); out.textContent = lines.join("\n"); };
   const SR = 44100;
   const PRESETS = {
-    "原声": { boost: 0, drums: 0, vocal: 0, small: false },
-    "排练推荐": { boost: 8, drums: 5, vocal: 4, small: true },
-    "最大声": { boost: 14, drums: 6, vocal: 5, small: true },
-    "滑块拉满": { boost: 18, drums: 12, vocal: 12, small: true },
+    "原声": { boost: 0, drums: 0, punch: 0, vocal: 0, small: false },
+    "只开重音 5 档": { boost: 0, drums: 0, punch: 5, vocal: 0, small: false },
+    "只开重音 10 档": { boost: 0, drums: 0, punch: 10, vocal: 0, small: false },
+    "排练推荐·重音关": { boost: 8, drums: 5, punch: 0, vocal: 4, small: true },
+    "排练推荐": { boost: 8, drums: 5, punch: 5, vocal: 4, small: true },
+    "最大声": { boost: 14, drums: 6, punch: 7, vocal: 5, small: true },
+    "滑块拉满": { boost: 18, drums: 12, punch: 10, vocal: 12, small: true },
   };
 
   // 模拟一首歌：底鼓、军鼓、镲、贝斯、人声（带颤音的三角波），整体归一到指定峰值
@@ -54,7 +57,9 @@
     const oc = new OfflineAudioContext(1, input.length, SR);
     const b = oc.createBuffer(1, input.length, SR); b.copyToChannel(input, 0);
     const src = oc.createBufferSource(); src.buffer = b;
-    const ch = window.RehearsalDSP.build(oc);
+    const ok = await window.RehearsalDSP.prepare(oc);
+    if (!ok) throw new Error("重音加强处理器没加载上");
+    const ch = window.RehearsalDSP.build(oc, ok);
     src.connect(ch.input); ch.output.connect(oc.destination);
     ch.apply(preset, 0);
     src.start();
@@ -77,22 +82,45 @@
     return (Math.sqrt(h) / f0 * 100).toFixed(2);
   }
 
+  // 近似 LUFS（人耳听到的响度）：K 加权 = 38Hz 高通 + 1.68kHz 高架 +4dB
+  async function lufs(y) {
+    const oc = new OfflineAudioContext(1, y.length, SR);
+    const b = oc.createBuffer(1, y.length, SR); b.copyToChannel(y, 0);
+    const src = oc.createBufferSource(); src.buffer = b;
+    const hpf = oc.createBiquadFilter(); hpf.type = "highpass"; hpf.frequency.value = 38; hpf.Q.value = 0.5;
+    const sh = oc.createBiquadFilter(); sh.type = "highshelf"; sh.frequency.value = 1681; sh.gain.value = 4;
+    src.connect(hpf); hpf.connect(sh); sh.connect(oc.destination); src.start();
+    const k = (await oc.startRendering()).getChannelData(0);
+    let m = 0; for (let i = SR; i < k.length; i++) m += k[i] * k[i];
+    return (-0.691 + 10 * Math.log10(m / (k.length - SR))).toFixed(1);
+  }
+  // 鼓点冲击力：每拍打下去头 30ms 的峰值，比后面 120~300ms 余音的平均值高多少 dB（越大越「炸」）
+  function punchDb(y) {
+    const bt = 60 / 104; let sum = 0, n = 0;
+    for (let t = 2 * bt; t < y.length / SR - bt; t += bt) {
+      const a = Math.round(t * SR);
+      let p = 0; for (let i = a; i < a + 0.03 * SR; i++) p = Math.max(p, Math.abs(y[i]));
+      let r = 0, c = 0; for (let i = a + 0.12 * SR; i < a + 0.3 * SR; i++) { r += y[i] * y[i]; c++; }
+      sum += 20 * Math.log10(p / Math.sqrt(r / c)); n++;
+    }
+    return (sum / n).toFixed(1);
+  }
   const results = {};
   for (const [label, peak] of [["很响的成品歌（峰值 0 dB）", 0.99], ["录得小声的歌（峰值 -12 dB）", 0.25]]) {
     const x = song(peak);
-    log("== " + label + "  输入 RMS " + db(rms(x)) + " dBFS");
+    log("== " + label + "  输入响度 " + (await lufs(x)) + " LUFS   鼓点冲击力 " + punchDb(x) + " dB");
     for (const [name, p] of Object.entries(PRESETS)) {
       const y = await run(x, p);
       const a = SR; // 跳过第一秒（压缩器起步）
-      const row = { peak: +db(pk(y.subarray(a))), rms: +db(rms(y, a)), clip: +clipPct(y.subarray(a)) };
+      const row = { peak: +db(pk(y.subarray(a))), lufs: +(await lufs(y)), punch: +punchDb(y), clip: +clipPct(y.subarray(a)) };
       results[label + "/" + name] = row;
-      log("  " + name.padEnd(5, "　") + " 峰值 " + row.peak + " dB   响度 " + row.rms + " dBFS   触发安全削波 " + row.clip + "% 的采样");
+      log("  " + name.padEnd(8, "　") + " 响度 " + row.lufs + " LUFS   鼓点冲击力 " + row.punch + " dB   峰值 " + row.peak + " dB   削波 " + row.clip + "%");
     }
   }
   log("== 纯音失真（越低越干净，<1% 基本听不出）");
   for (const [f, amp] of (location.search.includes("quick") ? [[150, 0.9]] : [[1000, 0.9], [440, 0.9], [150, 0.9]])) {
     for (const boost of [0, 8, 14, 18]) {
-      const y = await run(sine(f, amp, 3), { boost, drums: 0, vocal: 0, small: false });
+      const y = await run(sine(f, amp, 3), { boost, drums: 0, punch: 0, vocal: 0, small: false });
       const v = thd(y, f, SR * 2);
       results["thd/" + f + "/" + boost] = +v;
       log("  " + f + " Hz  放大 +" + boost + " dB   THD " + v + "%");

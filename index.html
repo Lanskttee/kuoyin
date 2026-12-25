@@ -229,6 +229,11 @@ button:focus-visible, input:focus-visible, label.filebtn:focus-within { outline:
       <input type="range" id="drums" min="0" max="12" step="1" value="5">
       <div class="hint">加厚底鼓、加亮军鼓，数拍子更容易</div>
     </div>
+    <div class="ctrl" id="punchCtrl">
+      <label for="punch">重音加强</label><output id="punchOut">5</output>
+      <input type="range" id="punch" min="0" max="10" step="1" value="5">
+      <div class="hint" id="punchHint">每下鼓点刚打出来的一瞬间顶上去，余音不动，重拍更炸、更好踩拍</div>
+    </div>
     <div class="ctrl">
       <label for="vocal">歌词清晰</label><output id="vocalOut">+4 dB</output>
       <input type="range" id="vocal" min="0" max="12" step="1" value="4">
@@ -280,7 +285,8 @@ button:focus-visible, input:focus-visible, label.filebtn:focus-within { outline:
     <ul>
       <li><b>先把系统音量调到最大</b>，再用上面的滑块往上推。设备喇叭的最大功率是固定的，这里做的是把小声的部分提上来，再用限幅挡住破音，所以听起来更响、更清楚。</li>
       <li>网页只能放大<b>它自己播放的声音</b>，抖音、网易云这些 App 里的声音放大不了。先把歌曲文件存到手机或电脑上，再选进来。</li>
-      <li>正规发行的歌本来就录得很满，<b>听清楚主要靠「鼓点加强」和「歌词清晰」</b>，放大推到 +6 到 +10 一般就够了。再往上推，音质保护会自动收住，不会变成破音。</li>
+      <li><b>录得小声的歌</b>（手机录的排练视频、老歌、网上扒下来的音频）能明显变大。<b>正规发行的歌</b>本来就录得很满，只能再响一点，这时听清楚主要靠「鼓点加强」「重音加强」和「歌词清晰」。</li>
+      <li>还想更响：把手机喇叭朝里放进一个空碗或大杯子里，能白捡一截音量；再不够就只能接个几十块钱的蓝牙音箱了。</li>
       <li>想装成手机上的小程序：iPhone 用 Safari 打开后点「分享 → 添加到主屏幕」；安卓在浏览器菜单里点「添加到桌面」或「安装应用」。装好后没网也能用。</li>
       <li>iPhone 没声音时，检查侧边静音开关。播放时页面会尽量保持屏幕常亮。</li>
       <li>文件只在你的浏览器里播放，不会上传。快捷键：空格播放/暂停。</li>
@@ -297,7 +303,7 @@ button:focus-visible, input:focus-visible, label.filebtn:focus-within { outline:
 <script src="dsp.js"></script>
 <script>
 (() => {
-  const VERSION = "v1";
+  const VERSION = "v2";
   const $ = (s) => document.getElementById(s);
   $("ver").textContent = "排练扩音器 " + VERSION;
   const audio = new Audio();
@@ -305,9 +311,9 @@ button:focus-visible, input:focus-visible, label.filebtn:focus-within { outline:
   try { audio.preservesPitch = true; audio.webkitPreservesPitch = true; } catch (e) {}
 
   const PRESETS = {
-    orig: { boost: 0, drums: 0, vocal: 0, small: false },
-    rehearse: { boost: 8, drums: 5, vocal: 4, small: true },
-    max: { boost: 14, drums: 6, vocal: 5, small: true },
+    orig: { boost: 0, drums: 0, punch: 0, vocal: 0, small: false },
+    rehearse: { boost: 8, drums: 5, punch: 5, vocal: 4, small: true },
+    max: { boost: 14, drums: 6, punch: 7, vocal: 5, small: true },
   };
   const state = Object.assign({}, PRESETS.rehearse, { speed: 1, count: 0, guard: true });
   try {
@@ -318,20 +324,29 @@ button:focus-visible, input:focus-visible, label.filebtn:focus-within { outline:
   const save = () => { try { localStorage.setItem("rehearsal-amp-v1", JSON.stringify(state)); } catch (e) {} };
 
   /* ---------- audio graph ---------- */
-  let ctx = null, N = null;
+  let ctx = null, N = null, ready = null;
   let guardDb = 0;  // 音质保护自动收回的量，≤ 0
   const dbToLin = window.RehearsalDSP.dbToLin;
+  /* 页面一打开就建好声音处理（先处于暂停状态，点播放时才真正启动），
+     这样「重音加强」处理器有时间提前加载好 */
   function ensureCtx() {
-    if (ctx) return;
+    if (ready) return ready;
     const AC = window.AudioContext || window.webkitAudioContext;
     ctx = new AC();
     try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}
     const src = ctx.createMediaElementSource(audio);
-    const chain = window.RehearsalDSP.build(ctx);
-    const ana = ctx.createAnalyser(); ana.fftSize = 2048;
-    src.connect(chain.input); chain.output.connect(ana); ana.connect(ctx.destination);
-    N = { chain, ana, buf: new Float32Array(ana.fftSize) };
-    applyAudio();
+    ready = window.RehearsalDSP.prepare(ctx).then((ok) => {
+      const chain = window.RehearsalDSP.build(ctx, ok);
+      const ana = ctx.createAnalyser(); ana.fftSize = 2048;
+      src.connect(chain.input); chain.output.connect(ana); ana.connect(ctx.destination);
+      N = { chain, ana, buf: new Float32Array(ana.fftSize) };
+      if (!chain.hasPunch) {
+        $("punch").disabled = true;
+        $("punchHint").textContent = "这个浏览器太旧，用不了重音加强；换新版 Chrome、Safari 或 Edge 就有了";
+      }
+      applyAudio();
+    });
+    return ready;
   }
   function applyAudio() {
     if (!N) return;
@@ -339,22 +354,24 @@ button:focus-visible, input:focus-visible, label.filebtn:focus-within { outline:
   }
 
   /* ---------- UI: amp ---------- */
-  const boost = $("boost"), drums = $("drums"), vocal = $("vocal"), small = $("small"), guard = $("guard");
+  const boost = $("boost"), drums = $("drums"), punch = $("punch"), vocal = $("vocal"), small = $("small"), guard = $("guard");
   function renderAmp() {
-    boost.value = state.boost; drums.value = state.drums; vocal.value = state.vocal; small.checked = state.small; guard.checked = state.guard;
+    boost.value = state.boost; drums.value = state.drums; punch.value = state.punch; vocal.value = state.vocal; small.checked = state.small; guard.checked = state.guard;
     const x = dbToLin(state.boost);
     $("boostOut").innerHTML = (state.boost ? "+" + state.boost : "0") + " dB<small>约 " + x.toFixed(1) + " 倍</small>";
     $("drumsOut").textContent = "+" + state.drums + " dB";
+    $("punchOut").textContent = state.punch ? state.punch + " 档" : "关";
     $("vocalOut").textContent = "+" + state.vocal + " dB";
     document.querySelectorAll("#presets button").forEach((b) => {
       const p = PRESETS[b.dataset.preset];
-      const on = p.boost === state.boost && p.drums === state.drums && p.vocal === state.vocal && p.small === state.small;
+      const on = p.boost === state.boost && p.drums === state.drums && p.punch === state.punch && p.vocal === state.vocal && p.small === state.small;
       b.setAttribute("aria-pressed", on ? "true" : "false");
     });
   }
   boost.addEventListener("input", () => { state.boost = +boost.value; guardDb = Math.max(guardDb, -state.boost); renderAmp(); applyAudio(); save(); });
   guard.addEventListener("change", () => { state.guard = guard.checked; renderAmp(); applyAudio(); save(); });
   drums.addEventListener("input", () => { state.drums = +drums.value; renderAmp(); applyAudio(); save(); });
+  punch.addEventListener("input", () => { state.punch = +punch.value; renderAmp(); applyAudio(); save(); });
   vocal.addEventListener("input", () => { state.vocal = +vocal.value; renderAmp(); applyAudio(); save(); });
   small.addEventListener("change", () => { state.small = small.checked; renderAmp(); applyAudio(); save(); });
   document.querySelectorAll("#presets button").forEach((b) => b.addEventListener("click", () => {
@@ -480,6 +497,7 @@ button:focus-visible, input:focus-visible, label.filebtn:focus-within { outline:
     play();
   }
   function play() {
+    if (!N) { ready.then(play); return; }
     const p = audio.play();
     if (p && p.catch) p.catch(() => { $("trackName").textContent = "这个文件放不了，换成 mp3 或 m4a 试试"; });
   }
@@ -620,6 +638,7 @@ button:focus-visible, input:focus-visible, label.filebtn:focus-within { outline:
   }
 
   /* ---------- boot ---------- */
+  ensureCtx();
   renderAmp(); renderSeg("speeds", state.speed); renderSeg("counts", state.count); renderAB(); renderPlay();
   requestAnimationFrame(frame);
   makeDemo().then((url) => {

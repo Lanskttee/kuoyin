@@ -1,6 +1,6 @@
 /* 排练扩音器 离线缓存。每次发布新版本时，把 CACHE 和 index.html 里的 VERSION 一起改。 */
-const CACHE = "kuoyin-v1";
-const FILES = ["./", "index.html", "dsp.js", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
+const CACHE = "kuoyin-v2";
+const FILES = ["./", "index.html", "dsp.js", "punch-worklet.js", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));

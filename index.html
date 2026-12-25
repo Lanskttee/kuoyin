@@ -1,0 +1,636 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>排练扩音器</title>
+<meta name="description" content="没有音响也能排练：放大歌曲音量，鼓点和歌词更清楚，带慢速、倒数和段落循环。">
+<meta name="theme-color" content="#D92A69">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="排练扩音">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Noto+Sans+SC:wght@400;500;700;900&display=swap">
+<style>
+/* Layout: one narrow column of control panels, like a rehearsal-room remote; spike-tape strips mark the title and loop points. */
+:root {
+  --bg: #F2F1F6;
+  --surface: #FFFFFF;
+  --fg: #1C1A24;
+  --muted: #676276;
+  --line: #DEDAE6;
+  --tape: #D92A69;
+  --tape-ink: #FFFFFF;
+  --tape2: #E9AE00;
+  --ok: #17895B;
+  --warn: #C8460F;
+  --soft: #F7E3EB;
+  --display: "Bricolage Grotesque", "Noto Sans SC", system-ui, sans-serif;
+  --body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #14121A; --surface: #1F1C28; --fg: #EEEBF4; --muted: #A49EB4; --line: #343041;
+    --tape: #FF4F8D; --tape-ink: #1A0710; --tape2: #FFC93A; --ok: #3FCB8D; --warn: #FF8A4C; --soft: #3A1E2C;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #14121A; --surface: #1F1C28; --fg: #EEEBF4; --muted: #A49EB4; --line: #343041;
+  --tape: #FF4F8D; --tape-ink: #1A0710; --tape2: #FFC93A; --ok: #3FCB8D; --warn: #FF8A4C; --soft: #3A1E2C;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+:root { color-scheme: light; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); -webkit-text-size-adjust: 100%; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 15px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 40px;
+}
+.app { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+h1, h2 { font-family: var(--display); margin: 0; text-wrap: balance; }
+h1 { font-size: 2rem; font-weight: 900; line-height: 1.2; }
+.tape {
+  display: inline-block; background: var(--tape); color: var(--tape-ink);
+  padding: 2px 14px 4px; transform: rotate(-1.5deg);
+  clip-path: polygon(1% 4%, 99% 0, 100% 50%, 98.5% 100%, 0 96%, 1.5% 50%);
+}
+.lede { margin: 10px 0 0; color: var(--muted); max-width: 34em; }
+.panel {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+  padding: 18px; display: flex; flex-direction: column; gap: 14px; min-width: 0;
+}
+.label { font-size: 12px; letter-spacing: .08em; color: var(--muted); font-weight: 500; }
+h2 { font-size: 1.15rem; font-weight: 800; }
+.track { font-size: 1.1rem; font-weight: 700; overflow-wrap: anywhere; }
+
+/* seek */
+.seekwrap { position: relative; padding-top: 14px; }
+.marks { position: absolute; top: 0; left: 0; right: 0; height: 12px; pointer-events: none; }
+.mark { position: absolute; top: 0; transform: translateX(-50%); font: 700 10px/12px var(--display); padding: 0 4px; color: #1A1400; background: var(--tape2); }
+.loopzone { position: absolute; top: 5px; height: 2px; background: var(--tape2); }
+input[type="range"] { width: 100%; accent-color: var(--tape); margin: 0; height: 28px; cursor: pointer; }
+.times { display: flex; justify-content: space-between; font-family: var(--display); font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; margin-top: -4px; }
+
+.transport { display: flex; align-items: center; justify-content: center; gap: 18px; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, input:focus-visible, label.filebtn:focus-within { outline: 3px solid var(--tape2); outline-offset: 2px; }
+.ghost { background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.ghost:hover { border-color: var(--muted); }
+.play {
+  width: 76px; height: 76px; border-radius: 50%; border: 0; background: var(--tape); color: var(--tape-ink);
+  display: grid; place-items: center; box-shadow: 0 6px 18px -6px var(--tape);
+}
+.play svg { width: 30px; height: 30px; fill: currentColor; }
+.play:active { transform: scale(.96); }
+
+.filebtn {
+  display: flex; align-items: center; justify-content: center; gap: 8px; border: 1.5px dashed var(--line);
+  border-radius: 12px; padding: 14px; font-weight: 700; cursor: pointer; text-align: center;
+}
+.filebtn:hover, .filebtn.drag { border-color: var(--tape); background: var(--soft); }
+.filebtn input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.filebtn small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; }
+.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.list button {
+  width: 100%; text-align: left; background: transparent; border: 0; border-radius: 8px; padding: 8px 10px;
+  display: flex; gap: 10px; align-items: baseline; overflow-wrap: anywhere;
+}
+.list button:hover { background: var(--bg); }
+.list button[aria-current="true"] { background: var(--soft); font-weight: 700; }
+.list .n { font-family: var(--display); color: var(--muted); font-variant-numeric: tabular-nums; min-width: 1.4em; }
+
+/* amp */
+.amp-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.big-out { font-family: var(--display); font-weight: 800; font-size: 1.9rem; font-variant-numeric: tabular-nums; line-height: 1; }
+.big-out small { font-size: .9rem; font-weight: 500; color: var(--muted); margin-left: 6px; }
+#boost { height: 40px; }
+.meter { position: relative; height: 14px; border-radius: 4px; background: var(--bg); border: 1px solid var(--line); overflow: hidden; }
+.meter-mask { position: absolute; inset: 0; background: linear-gradient(90deg, var(--ok), var(--ok) 70%, var(--tape2) 70%, var(--tape2) 88%, var(--warn) 88%); clip-path: inset(0 100% 0 0); }
+.meter-scale { display: flex; justify-content: space-between; font: 500 11px var(--display); color: var(--muted); margin-top: 4px; font-variant-numeric: tabular-nums; }
+.status { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--line); flex: none; }
+.status.on .dot { background: var(--ok); }
+.status.hard .dot { background: var(--tape2); }
+
+.seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.seg button {
+  flex: 1 1 0; min-width: 64px; border: 1px solid var(--line); background: transparent; border-radius: 10px;
+  padding: 9px 8px; font-weight: 500; font-variant-numeric: tabular-nums;
+}
+.seg button[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); font-weight: 700; }
+.ctrl { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; }
+.ctrl label { font-weight: 700; }
+.ctrl output { font-family: var(--display); font-variant-numeric: tabular-nums; color: var(--muted); font-size: 14px; }
+.ctrl input { grid-column: 1 / -1; }
+.ctrl .hint { grid-column: 1 / -1; font-size: 12.5px; color: var(--muted); margin-top: -4px; }
+.switch { display: flex; align-items: flex-start; gap: 12px; cursor: pointer; }
+.switch input { width: 20px; height: 20px; accent-color: var(--tape); margin-top: 3px; flex: none; }
+.switch b { display: block; }
+.switch span span { font-size: 12.5px; color: var(--muted); }
+
+.ab { display: flex; gap: 8px; flex-wrap: wrap; }
+.ab button { flex: 1 1 0; min-width: 84px; }
+.ab .on { border-color: var(--tape2); background: color-mix(in srgb, var(--tape2) 18%, transparent); }
+.sub { display: flex; flex-direction: column; gap: 8px; }
+
+.notes { color: var(--muted); font-size: 13.5px; padding: 0 4px; }
+.notes h2 { font-size: 1rem; color: var(--fg); margin-bottom: 6px; }
+.notes ul { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 6px; }
+.notes b { color: var(--fg); }
+.ver { text-align: center; font: 500 12px var(--display); color: var(--muted); }
+.ver a { color: inherit; }
+
+/* countdown overlay */
+.cd {
+  position: fixed; inset: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 92%, transparent);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; cursor: pointer;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+.cd-num { font-family: var(--display); font-weight: 800; font-size: min(46vw, 260px); line-height: 1; color: var(--tape); font-variant-numeric: tabular-nums; }
+.cd-tip { color: var(--muted); }
+@media (prefers-reduced-motion: no-preference) {
+  .cd-num.pop { animation: pop .35s ease-out; }
+  @keyframes pop { from { transform: scale(1.25); opacity: .4; } to { transform: scale(1); opacity: 1; } }
+}
+@media (max-width: 420px) {
+  h1 { font-size: 1.7rem; }
+  .panel { padding: 16px 14px; }
+  .transport { gap: 12px; }
+}
+</style>
+</head>
+<body>
+
+<main class="app" id="app">
+  <header>
+    <h1><span class="tape">排练扩音器</span></h1>
+    <p class="lede">选一首歌，把音量、鼓点和歌词一起推上来。没有音响时，用手机或电脑外放排练。</p>
+  </header>
+
+  <section class="panel" aria-label="播放">
+    <div>
+      <div class="label">正在播放</div>
+      <div class="track" id="trackName">示例节拍（内置）</div>
+    </div>
+    <div>
+      <div class="seekwrap">
+        <div class="marks" aria-hidden="true">
+          <div class="loopzone" id="loopZone" hidden></div>
+          <div class="mark" id="markA" hidden>A</div>
+          <div class="mark" id="markB" hidden>B</div>
+        </div>
+        <input type="range" id="seek" min="0" max="1000" value="0" step="1" aria-label="播放进度">
+      </div>
+      <div class="times"><span id="cur">0:00</span><span id="dur">0:00</span></div>
+    </div>
+    <div class="transport">
+      <button class="ghost" id="back" type="button">后退 5 秒</button>
+      <button class="play" id="play" type="button" aria-label="播放">
+        <svg id="icoPlay" viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg>
+        <svg id="icoPause" viewBox="0 0 24 24" hidden><path d="M6 4h4.5v16H6zM13.5 4H18v16h-4.5z"/></svg>
+      </button>
+      <button class="ghost" id="fwd" type="button">前进 5 秒</button>
+    </div>
+    <label class="filebtn" id="drop">
+      <input type="file" id="file" accept="audio/*,video/*,.mp3,.m4a,.aac,.wav,.flac,.ogg,.mp4,.mov" multiple>
+      <span>选择歌曲文件<small>mp3、m4a、wav，或带声音的 mp4 舞蹈视频；可多选，也可拖进来</small></span>
+    </label>
+    <ul class="list" id="list"></ul>
+  </section>
+
+  <section class="panel" aria-label="放大">
+    <div class="amp-head">
+      <h2>放大</h2>
+      <div class="big-out" id="boostOut">+8 dB<small>约 2.5 倍</small></div>
+    </div>
+    <input type="range" id="boost" min="0" max="18" step="1" value="8" aria-label="放大倍数">
+    <div>
+      <div class="meter" aria-hidden="true"><div class="meter-mask" id="meter"></div></div>
+      <div class="meter-scale"><span>-48</span><span>-24</span><span>-12</span><span>-6</span><span>0 dB</span></div>
+    </div>
+    <div class="status" id="limitNote"><span class="dot"></span><span id="limitText">防破音：待命</span></div>
+
+    <div class="seg" role="group" aria-label="预设" id="presets">
+      <button type="button" data-preset="orig">原声</button>
+      <button type="button" data-preset="rehearse">排练推荐</button>
+      <button type="button" data-preset="max">最大声</button>
+    </div>
+
+    <div class="ctrl">
+      <label for="drums">鼓点加强</label><output id="drumsOut">+5 dB</output>
+      <input type="range" id="drums" min="0" max="12" step="1" value="5">
+      <div class="hint">加厚底鼓、加亮军鼓，数拍子更容易</div>
+    </div>
+    <div class="ctrl">
+      <label for="vocal">歌词清晰</label><output id="vocalOut">+4 dB</output>
+      <input type="range" id="vocal" min="0" max="12" step="1" value="4">
+      <div class="hint">提亮人声所在的中频，压一点发闷的低中频</div>
+    </div>
+    <label class="switch">
+      <input type="checkbox" id="small" checked>
+      <span><b>小喇叭模式</b><span>切掉手机、笔记本喇叭发不出来的超低音，力气留给鼓点和人声</span></span>
+    </label>
+    <label class="switch">
+      <input type="checkbox" id="guard" checked>
+      <span><b>音质保护（建议一直开着）</b><span>推得太猛、鼓点开始被压扁时，自动往回收一点，保证不破音、不发糊</span></span>
+    </label>
+  </section>
+
+  <section class="panel" aria-label="练习">
+    <h2>练习</h2>
+    <div class="sub">
+      <div class="label">速度（不变调）</div>
+      <div class="seg" role="group" aria-label="速度" id="speeds">
+        <button type="button" data-v="0.5">0.5×</button>
+        <button type="button" data-v="0.75">0.75×</button>
+        <button type="button" data-v="0.9">0.9×</button>
+        <button type="button" data-v="1">1×</button>
+      </div>
+    </div>
+    <div class="sub">
+      <div class="label">开始前倒数（留时间走到站位）</div>
+      <div class="seg" role="group" aria-label="倒数" id="counts">
+        <button type="button" data-v="0">不倒数</button>
+        <button type="button" data-v="3">3 秒</button>
+        <button type="button" data-v="5">5 秒</button>
+        <button type="button" data-v="10">10 秒</button>
+      </div>
+    </div>
+    <div class="sub">
+      <div class="label">段落循环（抠动作）</div>
+      <div class="ab">
+        <button class="ghost" type="button" id="setA">设起点 A</button>
+        <button class="ghost" type="button" id="setB">设终点 B</button>
+        <button class="ghost" type="button" id="clearAB">取消循环</button>
+      </div>
+      <div class="status" id="abText"><span class="dot"></span><span>未设置：播到想循环的地方，点 A，再点 B</span></div>
+    </div>
+  </section>
+
+  <section class="notes">
+    <h2>用之前看一下</h2>
+    <ul>
+      <li><b>先把系统音量调到最大</b>，再用上面的滑块往上推。设备喇叭的最大功率是固定的，这里做的是把小声的部分提上来，再用限幅挡住破音，所以听起来更响、更清楚。</li>
+      <li>网页只能放大<b>它自己播放的声音</b>，抖音、网易云这些 App 里的声音放大不了。先把歌曲文件存到手机或电脑上，再选进来。</li>
+      <li>正规发行的歌本来就录得很满，<b>听清楚主要靠「鼓点加强」和「歌词清晰」</b>，放大推到 +6 到 +10 一般就够了。再往上推，音质保护会自动收住，不会变成破音。</li>
+      <li>想装成手机上的小程序：iPhone 用 Safari 打开后点「分享 → 添加到主屏幕」；安卓在浏览器菜单里点「添加到桌面」或「安装应用」。装好后没网也能用。</li>
+      <li>iPhone 没声音时，检查侧边静音开关。播放时页面会尽量保持屏幕常亮。</li>
+      <li>文件只在你的浏览器里播放，不会上传。快捷键：空格播放/暂停。</li>
+    </ul>
+  </section>
+  <p class="ver"><span id="ver"></span> · <a href="https://github.com/Lanskttee/kuoyin" target="_blank" rel="noopener">源代码</a></p>
+</main>
+
+<div class="cd" id="cd" hidden role="dialog" aria-label="倒数">
+  <div class="cd-num" id="cdNum">5</div>
+  <div class="cd-tip">就位。点任意处取消</div>
+</div>
+
+<script src="dsp.js"></script>
+<script>
+(() => {
+  const VERSION = "v1";
+  const $ = (s) => document.getElementById(s);
+  $("ver").textContent = "排练扩音器 " + VERSION;
+  const audio = new Audio();
+  audio.preload = "auto";
+  try { audio.preservesPitch = true; audio.webkitPreservesPitch = true; } catch (e) {}
+
+  const PRESETS = {
+    orig: { boost: 0, drums: 0, vocal: 0, small: false },
+    rehearse: { boost: 8, drums: 5, vocal: 4, small: true },
+    max: { boost: 14, drums: 6, vocal: 5, small: true },
+  };
+  const state = Object.assign({}, PRESETS.rehearse, { speed: 1, count: 0, guard: true });
+  try {
+    const saved = JSON.parse(localStorage.getItem("rehearsal-amp-v1") || "null");
+    if (saved && typeof saved === "object") Object.assign(state, saved);
+  } catch (e) {}
+  state.boost = Math.min(18, Math.max(0, +state.boost || 0));
+  const save = () => { try { localStorage.setItem("rehearsal-amp-v1", JSON.stringify(state)); } catch (e) {} };
+
+  /* ---------- audio graph ---------- */
+  let ctx = null, N = null;
+  let guardDb = 0;  // 音质保护自动收回的量，≤ 0
+  const dbToLin = window.RehearsalDSP.dbToLin;
+  function ensureCtx() {
+    if (ctx) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    ctx = new AC();
+    try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}
+    const src = ctx.createMediaElementSource(audio);
+    const chain = window.RehearsalDSP.build(ctx);
+    const ana = ctx.createAnalyser(); ana.fftSize = 2048;
+    src.connect(chain.input); chain.output.connect(ana); ana.connect(ctx.destination);
+    N = { chain, ana, buf: new Float32Array(ana.fftSize) };
+    applyAudio();
+  }
+  function applyAudio() {
+    if (!N) return;
+    N.chain.apply(state, state.guard ? guardDb : 0);
+  }
+
+  /* ---------- UI: amp ---------- */
+  const boost = $("boost"), drums = $("drums"), vocal = $("vocal"), small = $("small"), guard = $("guard");
+  function renderAmp() {
+    boost.value = state.boost; drums.value = state.drums; vocal.value = state.vocal; small.checked = state.small; guard.checked = state.guard;
+    const x = dbToLin(state.boost);
+    $("boostOut").innerHTML = (state.boost ? "+" + state.boost : "0") + " dB<small>约 " + x.toFixed(1) + " 倍</small>";
+    $("drumsOut").textContent = "+" + state.drums + " dB";
+    $("vocalOut").textContent = "+" + state.vocal + " dB";
+    document.querySelectorAll("#presets button").forEach((b) => {
+      const p = PRESETS[b.dataset.preset];
+      const on = p.boost === state.boost && p.drums === state.drums && p.vocal === state.vocal && p.small === state.small;
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  }
+  boost.addEventListener("input", () => { state.boost = +boost.value; guardDb = Math.max(guardDb, -state.boost); renderAmp(); applyAudio(); save(); });
+  guard.addEventListener("change", () => { state.guard = guard.checked; renderAmp(); applyAudio(); save(); });
+  drums.addEventListener("input", () => { state.drums = +drums.value; renderAmp(); applyAudio(); save(); });
+  vocal.addEventListener("input", () => { state.vocal = +vocal.value; renderAmp(); applyAudio(); save(); });
+  small.addEventListener("change", () => { state.small = small.checked; renderAmp(); applyAudio(); save(); });
+  document.querySelectorAll("#presets button").forEach((b) => b.addEventListener("click", () => {
+    Object.assign(state, PRESETS[b.dataset.preset]); renderAmp(); applyAudio(); save();
+  }));
+
+  /* ---------- UI: practice ---------- */
+  function renderSeg(id, val) {
+    document.querySelectorAll("#" + id + " button").forEach((b) => b.setAttribute("aria-pressed", +b.dataset.v === val ? "true" : "false"));
+  }
+  function applySpeed() { audio.playbackRate = state.speed; audio.defaultPlaybackRate = state.speed; }
+  document.querySelectorAll("#speeds button").forEach((b) => b.addEventListener("click", () => {
+    state.speed = +b.dataset.v; applySpeed(); renderSeg("speeds", state.speed); save();
+  }));
+  document.querySelectorAll("#counts button").forEach((b) => b.addEventListener("click", () => {
+    state.count = +b.dataset.v; renderSeg("counts", state.count); save();
+  }));
+
+  let A = null, B = null;
+  function renderAB() {
+    const d = audio.duration || 0;
+    const mA = $("markA"), mB = $("markB"), z = $("loopZone");
+    mA.hidden = A == null || !d; mB.hidden = B == null || !d; z.hidden = A == null || B == null || !d;
+    if (d) {
+      if (A != null) mA.style.left = (A / d * 100) + "%";
+      if (B != null) mB.style.left = (B / d * 100) + "%";
+      if (A != null && B != null) { z.style.left = (A / d * 100) + "%"; z.style.width = ((B - A) / d * 100) + "%"; }
+    }
+    $("setA").classList.toggle("on", A != null);
+    $("setB").classList.toggle("on", B != null);
+    const t = $("abText");
+    t.classList.toggle("hard", A != null && B != null);
+    t.lastElementChild.textContent =
+      A != null && B != null ? "循环中：" + fmt(A) + " → " + fmt(B)
+      : A != null ? "起点 " + fmt(A) + "，再点「设终点 B」"
+      : "未设置：播到想循环的地方，点 A，再点 B";
+  }
+  $("setA").addEventListener("click", () => { A = audio.currentTime; if (B != null && B <= A + 0.3) B = null; renderAB(); });
+  $("setB").addEventListener("click", () => {
+    const t = audio.currentTime;
+    if (A == null) A = 0;
+    if (t > A + 0.3) { B = t; audio.currentTime = A; }
+    renderAB();
+  });
+  $("clearAB").addEventListener("click", () => { A = B = null; renderAB(); });
+
+  /* ---------- tracks ---------- */
+  const tracks = [];
+  let current = -1;
+  function renderList() {
+    const ul = $("list");
+    ul.innerHTML = "";
+    tracks.forEach((t, i) => {
+      const li = document.createElement("li");
+      const b = document.createElement("button");
+      b.type = "button";
+      b.setAttribute("aria-current", i === current ? "true" : "false");
+      const n = document.createElement("span"); n.className = "n"; n.textContent = i + 1;
+      const s = document.createElement("span"); s.textContent = t.name;
+      b.append(n, s);
+      b.addEventListener("click", () => loadTrack(i, true));
+      li.append(b); ul.append(li);
+    });
+  }
+  function loadTrack(i, autoplay) {
+    if (i < 0 || i >= tracks.length) return;
+    const wasPlaying = !audio.paused;
+    current = i; A = B = null; guardDb = 0; applyAudio();
+    audio.src = tracks[i].url;
+    applySpeed();
+    $("trackName").textContent = tracks[i].name;
+    renderList(); renderAB();
+    if (autoplay && wasPlaying) start(false);
+  }
+  function addFiles(files) {
+    const ok = Array.from(files).filter((f) => /^(audio|video)\//.test(f.type) || /\.(mp3|m4a|aac|wav|flac|ogg|opus|mp4|mov|webm)$/i.test(f.name));
+    if (!ok.length) return;
+    const first = tracks.length;
+    ok.forEach((f) => tracks.push({ name: f.name.replace(/\.[^.]+$/, ""), url: URL.createObjectURL(f) }));
+    if (!audio.paused) audio.pause();
+    loadTrack(first, false);
+  }
+  $("file").addEventListener("change", (e) => { addFiles(e.target.files); e.target.value = ""; });
+  const drop = $("drop");
+  ["dragenter", "dragover"].forEach((ev) => document.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("drag"); }));
+  ["dragleave", "drop"].forEach((ev) => document.addEventListener(ev, (e) => { e.preventDefault(); if (ev === "drop" || e.target === document.documentElement) drop.classList.remove("drag"); }));
+  document.addEventListener("drop", (e) => { if (e.dataTransfer && e.dataTransfer.files) addFiles(e.dataTransfer.files); });
+
+  /* ---------- transport ---------- */
+  const fmt = (s) => { if (!isFinite(s)) s = 0; s = Math.max(0, s); const m = Math.floor(s / 60); return m + ":" + String(Math.floor(s % 60)).padStart(2, "0"); };
+  let wake = null;
+  async function keepAwake() { try { if ("wakeLock" in navigator && !wake) { wake = await navigator.wakeLock.request("screen"); wake.addEventListener("release", () => { wake = null; }); } } catch (e) {} }
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && !audio.paused) keepAwake(); });
+
+  let cdTimer = null;
+  function beep(hi) {
+    if (!ctx) return;
+    const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime;
+    o.frequency.value = hi ? 1320 : 880;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
+    o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.2);
+  }
+  function cancelCountdown() { clearInterval(cdTimer); cdTimer = null; $("cd").hidden = true; renderPlay(); }
+  $("cd").addEventListener("click", cancelCountdown);
+  function start(withCount) {
+    ensureCtx();
+    if (ctx.state === "suspended") ctx.resume();
+    if (current < 0) return;
+    keepAwake();
+    if (withCount && state.count > 0) {
+      let n = state.count;
+      const num = $("cdNum");
+      const show = () => { num.textContent = n; num.classList.remove("pop"); void num.offsetWidth; num.classList.add("pop"); beep(false); };
+      $("cd").hidden = false; show();
+      cdTimer = setInterval(() => {
+        n -= 1;
+        if (n <= 0) { cancelCountdown(); beep(true); play(); return; }
+        show();
+      }, 1000);
+      renderPlay();
+      return;
+    }
+    play();
+  }
+  function play() {
+    const p = audio.play();
+    if (p && p.catch) p.catch(() => { $("trackName").textContent = "这个文件放不了，换成 mp3 或 m4a 试试"; });
+  }
+  function toggle() {
+    if (cdTimer) { cancelCountdown(); return; }
+    if (audio.paused) start(true); else audio.pause();
+  }
+  function renderPlay() {
+    const playing = !audio.paused || !!cdTimer;
+    $("icoPlay").hidden = playing; $("icoPause").hidden = !playing;
+    $("play").setAttribute("aria-label", playing ? "暂停" : "播放");
+  }
+  $("play").addEventListener("click", toggle);
+  $("back").addEventListener("click", () => { audio.currentTime = Math.max(0, audio.currentTime - 5); });
+  $("fwd").addEventListener("click", () => { audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + 5); });
+  audio.addEventListener("play", renderPlay);
+  audio.addEventListener("pause", renderPlay);
+  audio.addEventListener("ended", () => { renderPlay(); if (wake) { wake.release().catch(() => {}); wake = null; } });
+  audio.addEventListener("loadedmetadata", () => { $("dur").textContent = fmt(audio.duration); renderAB(); });
+  document.addEventListener("keydown", (e) => {
+    if (e.code === "Space" && !/INPUT|BUTTON|TEXTAREA/.test(e.target.tagName)) { e.preventDefault(); toggle(); }
+  });
+
+  const seek = $("seek");
+  let dragging = false;
+  seek.addEventListener("pointerdown", () => { dragging = true; });
+  ["pointerup", "pointercancel"].forEach((ev) => seek.addEventListener(ev, () => { dragging = false; }));
+  seek.addEventListener("input", () => {
+    if (audio.duration) { audio.currentTime = seek.value / 1000 * audio.duration; $("cur").textContent = fmt(audio.currentTime); }
+  });
+  seek.addEventListener("change", () => { dragging = false; });
+
+  /* ---------- frame loop: progress, A-B loop, meter ---------- */
+  const meter = $("meter"), limitNote = $("limitNote"), limitText = $("limitText");
+  let shownPeak = -60, lastText = "", redAvg = 0;
+  function frame() {
+    requestAnimationFrame(frame);
+    const d = audio.duration;
+    if (A != null && B != null && audio.currentTime >= B) audio.currentTime = A;
+    if (d && !dragging) { seek.value = Math.round(audio.currentTime / d * 1000); $("cur").textContent = fmt(audio.currentTime); }
+    let pk = -60, red = 0;
+    if (N && !audio.paused) {
+      N.ana.getFloatTimeDomainData(N.buf);
+      let m = 0; for (let i = 0; i < N.buf.length; i++) { const v = Math.abs(N.buf[i]); if (v > m) m = v; }
+      pk = m > 0 ? 20 * Math.log10(m) : -60;
+      red = N.chain.reduction();
+      // 单下鼓点被压几 dB 是正常的；看约 0.3 秒的平均值，持续压得太狠才算问题
+      redAvg = redAvg * 0.95 + red * 0.05;
+      // 音质保护：平均压得超过 4 dB 就慢慢收回推子（约 3 dB/秒），压得轻了再慢慢放回去
+      if (state.guard) {
+        const before = guardDb;
+        if (redAvg < -4) guardDb = Math.max(-state.boost, guardDb - 0.05);
+        else if (redAvg > -2 && guardDb < 0) guardDb = Math.min(0, guardDb + 0.015);
+        if (guardDb !== before) applyAudio();
+      }
+    }
+    shownPeak = pk > shownPeak ? pk : Math.max(pk, shownPeak - 0.8);
+    const frac = Math.min(1, Math.max(0, (shownPeak + 48) / 48));
+    meter.style.clipPath = "inset(0 " + ((1 - frac) * 100).toFixed(1) + "% 0 0)";
+    let cls = "", txt = "防破音：待命";
+    if (N && !audio.paused) {
+      const held = Math.round(-guardDb);
+      if (state.guard && held >= 1) { cls = "on"; txt = "音质保护：这首歌已经推到头，自动收回了 " + held + " dB，鼓点和人声保持干净"; }
+      else if (redAvg < -4) { cls = "hard"; txt = "防破音：压得比较狠，鼓点可能变扁，建议往回退"; }
+      else if (redAvg < -0.5) { cls = "on"; txt = "防破音：工作中，声音不会爆"; }
+      else { cls = "on"; txt = "防破音：开着，还有余量可以继续推"; }
+    }
+    if (txt !== lastText) { limitNote.className = "status " + cls; limitText.textContent = txt; lastText = txt; }
+  }
+
+  /* ---------- built-in demo beat (quiet on purpose) ---------- */
+  async function makeDemo() {
+    const sr = 44100, bpm = 104, bt = 60 / bpm, bars = 12, dur = bars * 4 * bt + 1;
+    const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    const oc = new OAC(1, Math.ceil(sr * dur), sr);
+    const master = oc.createGain(); master.gain.value = 0.2; master.connect(oc.destination);
+    const noise = oc.createBuffer(1, sr, sr); const nd = noise.getChannelData(0);
+    for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+    const env = (g, t, a, len) => { g.gain.setValueAtTime(a, t); g.gain.exponentialRampToValueAtTime(0.001, t + len); };
+    function kick(t) {
+      const o = oc.createOscillator(), g = oc.createGain();
+      o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(48, t + 0.12);
+      env(g, t, 1, 0.45); o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.5);
+    }
+    function noiseHit(t, hpf, a, len) {
+      const n = oc.createBufferSource(), f = oc.createBiquadFilter(), g = oc.createGain();
+      n.buffer = noise; f.type = "highpass"; f.frequency.value = hpf; env(g, t, a, len);
+      n.connect(f); f.connect(g); g.connect(master); n.start(t, Math.random() * 0.5); n.stop(t + len + 0.05);
+    }
+    function snare(t) {
+      noiseHit(t, 1800, 0.55, 0.2);
+      const o = oc.createOscillator(), g = oc.createGain(); o.type = "triangle"; o.frequency.value = 190;
+      env(g, t, 0.35, 0.1); o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.15);
+    }
+    function tone(t, len, f, type, a, lp) {
+      const o = oc.createOscillator(), g = oc.createGain(), fl = oc.createBiquadFilter();
+      o.type = type; o.frequency.value = f; fl.type = "lowpass"; fl.frequency.value = lp;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(a, t + 0.02);
+      g.gain.setValueAtTime(a, t + len * 0.8); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      if (type === "triangle") {
+        const lfo = oc.createOscillator(), lg = oc.createGain(); lfo.frequency.value = 5.2; lg.gain.value = f * 0.012;
+        lfo.connect(lg); lg.connect(o.frequency); lfo.start(t); lfo.stop(t + len);
+      }
+      o.connect(fl); fl.connect(g); g.connect(master); o.start(t); o.stop(t + len + 0.02);
+    }
+    const roots = [110, 87.31, 130.81, 98];
+    const mel = [
+      [[0, 1, 659.25], [1, 0.5, 587.33], [1.5, 0.5, 523.25], [2, 1.5, 440], [3.5, 0.5, 523.25]],
+      [[0, 1.5, 523.25], [1.5, 0.5, 440], [2, 1, 392], [3, 1, 440]],
+      [[0, 0.5, 523.25], [0.5, 0.5, 587.33], [1, 1, 659.25], [2, 1, 783.99], [3, 1, 659.25]],
+      [[0, 1.5, 587.33], [1.5, 0.5, 523.25], [2, 2, 587.33]],
+    ];
+    for (let bar = 0; bar < bars; bar++) {
+      const t0 = 0.05 + bar * 4 * bt, r = roots[bar % 4];
+      for (let b = 0; b < 4; b++) {
+        const t = t0 + b * bt;
+        if (b === 0 || b === 2) kick(t);
+        if (b === 2 && bar % 2 === 1) kick(t + bt * 0.5);
+        if (b === 1 || b === 3) snare(t);
+        noiseHit(t, 7500, 0.18, 0.04); noiseHit(t + bt / 2, 7500, 0.1, 0.03);
+        if (bar >= 2) { tone(t, bt * 0.45, r, "sawtooth", 0.3, 500); tone(t + bt / 2, bt * 0.45, r, "sawtooth", 0.22, 500); }
+      }
+      if (bar >= 4) mel[bar % 4].forEach(([o, l, f]) => tone(t0 + o * bt, l * bt * 0.95, f, "triangle", 0.28, 3000));
+    }
+    const buf = await oc.startRendering();
+    return URL.createObjectURL(toWav(buf));
+  }
+  function toWav(buf) {
+    const ch = buf.getChannelData(0), n = ch.length, sr = buf.sampleRate;
+    const ab = new ArrayBuffer(44 + n * 2), v = new DataView(ab);
+    const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    w(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); w(8, "WAVE"); w(12, "fmt ");
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    w(36, "data"); v.setUint32(40, n * 2, true);
+    for (let i = 0; i < n; i++) { const s = Math.max(-1, Math.min(1, ch[i])); v.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true); }
+    return new Blob([ab], { type: "audio/wav" });
+  }
+
+  /* ---------- boot ---------- */
+  renderAmp(); renderSeg("speeds", state.speed); renderSeg("counts", state.count); renderAB(); renderPlay();
+  requestAnimationFrame(frame);
+  makeDemo().then((url) => {
+    tracks.unshift({ name: "示例节拍（内置，故意录得很小声）", url });
+    if (current < 0) loadTrack(0, false); else { current += 1; renderList(); }
+  }).catch(() => { $("trackName").textContent = "还没有歌曲，点下面选择文件"; });
+
+  if ("serviceWorker" in navigator && location.protocol === "https:") {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  }
+})();
+</script>
+</body>
+</html>

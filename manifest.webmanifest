@@ -1,0 +1,17 @@
+{
+  "name": "排练扩音器",
+  "short_name": "排练扩音",
+  "description": "没有音响也能排练：放大歌曲音量，鼓点和歌词更清楚。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F2F1F6",
+  "theme_color": "#D92A69",
+  "lang": "zh-CN",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

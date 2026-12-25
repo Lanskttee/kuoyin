@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>排练扩音器 · 音质测试</title>
+<style>body{font:14px/1.5 system-ui,sans-serif;margin:16px}pre{white-space:pre-wrap}</style>
+</head>
+<body>
+<h1>音质测试</h1>
+<p>把真实的信号链（../dsp.js）离线跑一遍，量削波和失真。打开即自动运行。</p>
+<pre id="out">运行中…</pre>
+<script>window.__dspOpts = Object.fromEntries([...new URLSearchParams(location.search)].map(([k,v])=>[k,+v]));</script>
+<script src="../dsp.js"></script>
+<script>
+(async () => {
+  const out = document.getElementById("out");
+  const lines = [];
+  const log = (s) => { lines.push(s); out.textContent = lines.join("\n"); };
+  const SR = 44100;
+  const PRESETS = {
+    "原声": { boost: 0, drums: 0, vocal: 0, small: false },
+    "排练推荐": { boost: 8, drums: 5, vocal: 4, small: true },
+    "最大声": { boost: 14, drums: 6, vocal: 5, small: true },
+    "滑块拉满": { boost: 18, drums: 12, vocal: 12, small: true },
+  };
+
+  // 模拟一首歌：底鼓、军鼓、镲、贝斯、人声（带颤音的三角波），整体归一到指定峰值
+  function song(peak) {
+    const dur = 8, n = SR * dur, x = new Float32Array(n);
+    const bt = 60 / 104;
+    for (let i = 0; i < n; i++) {
+      const t = i / SR, ph = t % bt, beat = Math.floor(t / bt) % 4;
+      let s = 0;
+      if (beat % 2 === 0) s += Math.sin(2 * Math.PI * (50 + 100 * Math.exp(-ph * 25)) * ph) * Math.exp(-ph * 8);
+      else s += (Math.random() * 2 - 1) * 0.6 * Math.exp(-ph * 18);
+      s += (Math.random() * 2 - 1) * 0.12 * Math.exp(-((t * 2) % bt) * 60);
+      s += 0.35 * Math.sin(2 * Math.PI * 55 * t) + 0.15 * Math.sin(2 * Math.PI * 110 * t);
+      const f = 440 * (1 + 0.012 * Math.sin(2 * Math.PI * 5.2 * t));
+      const tri = 2 / Math.PI * Math.asin(Math.sin(2 * Math.PI * f * t));
+      s += 0.35 * tri;
+      x[i] = s;
+    }
+    let m = 0; for (const v of x) m = Math.max(m, Math.abs(v));
+    for (let i = 0; i < n; i++) x[i] *= peak / m;
+    return x;
+  }
+  function sine(freq, amp, dur) {
+    const n = SR * dur, x = new Float32Array(n);
+    for (let i = 0; i < n; i++) x[i] = amp * Math.sin(2 * Math.PI * freq * i / SR);
+    return x;
+  }
+
+  async function run(input, preset) {
+    const oc = new OfflineAudioContext(1, input.length, SR);
+    const b = oc.createBuffer(1, input.length, SR); b.copyToChannel(input, 0);
+    const src = oc.createBufferSource(); src.buffer = b;
+    const ch = window.RehearsalDSP.build(oc);
+    src.connect(ch.input); ch.output.connect(oc.destination);
+    ch.apply(preset, 0);
+    src.start();
+    const r = await oc.startRendering();
+    return r.getChannelData(0);
+  }
+  const db = (v) => (20 * Math.log10(Math.max(v, 1e-9))).toFixed(1);
+  const rms = (x, a = 0) => { let s = 0; for (let i = a; i < x.length; i++) s += x[i] * x[i]; return Math.sqrt(s / (x.length - a)); };
+  const pk = (x) => { let m = 0; for (const v of x) m = Math.max(m, Math.abs(v)); return m; };
+  const clipPct = (x) => { let c = 0; for (const v of x) if (Math.abs(v) > 0.94) c++; return (c / x.length * 100).toFixed(3); };
+  // 总谐波失真：用 Goertzel 量基频和 2~6 次谐波
+  function thd(x, f, a) {
+    const g = (fr) => {
+      const k = 2 * Math.cos(2 * Math.PI * fr / SR); let s1 = 0, s2 = 0;
+      for (let i = a; i < x.length; i++) { const s0 = x[i] + k * s1 - s2; s2 = s1; s1 = s0; }
+      return Math.sqrt(s1 * s1 + s2 * s2 - k * s1 * s2);
+    };
+    const f0 = g(f); let h = 0;
+    for (let n = 2; n <= 6; n++) { const v = g(f * n); h += v * v; }
+    return (Math.sqrt(h) / f0 * 100).toFixed(2);
+  }
+
+  const results = {};
+  for (const [label, peak] of [["很响的成品歌（峰值 0 dB）", 0.99], ["录得小声的歌（峰值 -12 dB）", 0.25]]) {
+    const x = song(peak);
+    log("== " + label + "  输入 RMS " + db(rms(x)) + " dBFS");
+    for (const [name, p] of Object.entries(PRESETS)) {
+      const y = await run(x, p);
+      const a = SR; // 跳过第一秒（压缩器起步）
+      const row = { peak: +db(pk(y.subarray(a))), rms: +db(rms(y, a)), clip: +clipPct(y.subarray(a)) };
+      results[label + "/" + name] = row;
+      log("  " + name.padEnd(5, "　") + " 峰值 " + row.peak + " dB   响度 " + row.rms + " dBFS   触发安全削波 " + row.clip + "% 的采样");
+    }
+  }
+  log("== 纯音失真（越低越干净，<1% 基本听不出）");
+  for (const [f, amp] of (location.search.includes("quick") ? [[150, 0.9]] : [[1000, 0.9], [440, 0.9], [150, 0.9]])) {
+    for (const boost of [0, 8, 14, 18]) {
+      const y = await run(sine(f, amp, 3), { boost, drums: 0, vocal: 0, small: false });
+      const v = thd(y, f, SR * 2);
+      results["thd/" + f + "/" + boost] = +v;
+      log("  " + f + " Hz  放大 +" + boost + " dB   THD " + v + "%");
+    }
+  }
+  document.title = "DONE";
+  window.__results = results;
+  out.dataset.done = "1";
+})().catch((e) => { document.getElementById("out").textContent = "出错：" + e; document.title = "ERROR"; });
+</script>
+</body>
+</html>
